@@ -1,19 +1,43 @@
+
+name: Build and Publish Release
+
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v1.1.1)"
+        required: true
+        type: string
+
 jobs:
   pypi-publish:
-    name: upload release to PyPI
+    name: Build and publish release
     runs-on: ubuntu-latest
     permissions:
-      # IMPORTANT: this permission is mandatory for trusted publishing
-      id-token: write
+      id-token: write   # Mandatory for PyPI Trusted Publishing
+      contents: write   # Required to create the GitHub Release & attach files
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: pdm-project/setup-pdm@v4
         with:
-          version: "head"
+          python-version: "3.15"
+
+      - name: Build package distributions
+        run: pdm build
+
+      - name: Create GitHub Release with assets
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: dist/*
+          generate_release_notes: true
 
       - name: Publish package distributions to PyPI
-        run: pdm publish
+        run: pdm publish --no-build
